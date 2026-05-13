@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SkillMap 21 — Diagnóstico de Habilidades Transversais</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f5f3;
+    --bg3: #efefec;
+    --text: #1a1a18;
+    --text2: #6b6b67;
+    --text3: #9b9b96;
+    --border: rgba(0,0,0,0.12);
+    --border2: rgba(0,0,0,0.22);
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a;
+      --bg2: #252523;
+      --bg3: #2e2e2b;
+      --text: #f0f0ec;
+      --text2: #9b9b96;
+      --text3: #6b6b67;
+      --border: rgba(255,255,255,0.12);
+      --border2: rgba(255,255,255,0.22);
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg3);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 2rem 1rem 4rem;
+  }
+
+  .card {
+    background: var(--bg);
+    border-radius: var(--radius-lg);
+    border: 0.5px solid var(--border);
+    padding: 2rem 2rem;
+    width: 100%;
+    max-width: 620px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  .logo {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 2rem;
+  }
+
+  h1 {
+    font-size: 26px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--text);
+    margin-bottom: .75rem;
+  }
+
+  .subtitle {
+    font-size: 15px;
+    color: var(--text2);
+    line-height: 1.65;
+    margin-bottom: 2rem;
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--text);
+    color: var(--bg);
+    border: none;
+    border-radius: var(--radius);
+    padding: 12px 24px;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity .15s;
+    font-family: inherit;
+  }
+  .btn-primary:hover { opacity: .82; }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    color: var(--text2);
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 10px 20px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background .15s;
+    font-family: inherit;
+  }
+  .btn-secondary:hover { background: var(--bg2); }
+
+  .progress-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-bottom: 2rem;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--text);
+    border-radius: 2px;
+    transition: width .4s ease;
+  }
+
+  .q-num { font-size: 12px; color: var(--text3); margin-bottom: .4rem; }
+  .q-name { font-size: 20px; font-weight: 500; color: var(--text); margin-bottom: .5rem; }
+  .q-desc { font-size: 14px; color: var(--text2); line-height: 1.6; margin-bottom: 2rem; }
+
+  .rating-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-bottom: 2rem;
+  }
+
+  .rating-btn {
+    border: 0.5px solid var(--border2);
+    background: var(--bg);
+    color: var(--text);
+    border-radius: var(--radius);
+    padding: 14px 6px 12px;
+    cursor: pointer;
+    text-align: center;
+    transition: all .15s;
+    font-family: inherit;
+  }
+  .rating-btn:hover { background: var(--bg2); border-color: var(--border2); }
+  .rating-btn.selected {
+    border: 1.5px solid var(--text);
+    background: var(--bg2);
+  }
+  .rating-btn .num {
+    display: block;
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .rating-btn .lbl {
+    display: block;
+    font-size: 9px;
+    color: var(--text3);
+    margin-top: 4px;
+    line-height: 1.3;
+  }
+
+  .nav-row { display: flex; gap: 12px; align-items: center; }
+
+  .results-title { font-size: 22px; font-weight: 500; margin-bottom: .5rem; }
+
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 300px;
+    margin: 1.5rem 0;
+  }
+
+  .skill-cards { display: flex; flex-direction: column; gap: 10px; margin-bottom: 1.5rem; }
+
+  .skill-card {
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: .9rem 1.1rem;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .score-circle {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+  .score-low  { background: #FCEBEB; color: #A32D2D; }
+  .score-mid  { background: #FAEEDA; color: #854F0B; }
+  .score-high { background: #EAF3DE; color: #3B6D11; }
+
+  .card-info { flex: 1; min-width: 0; }
+  .card-name { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 3px; }
+  .card-action { font-size: 12px; color: var(--text2); line-height: 1.4; }
+
+  .bar-wrap { width: 72px; flex-shrink: 0; }
+  .bar-bg { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 2px; }
+
+  .cta-box {
+    background: var(--bg2);
+    border-radius: var(--radius-lg);
+    padding: 1.1rem 1.25rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .cta-icon { font-size: 22px; flex-shrink: 0; margin-top: 2px; }
+  .cta-text h3 { font-size: 14px; font-weight: 500; margin-bottom: 4px; }
+  .cta-text p { font-size: 13px; color: var(--text2); line-height: 1.5; }
+
+  .restart-row { text-align: center; padding-top: .5rem; }
+
+  .divider {
+    height: 0.5px;
+    background: var(--border);
+    margin: 1.5rem 0;
+  }
+
+  @media (max-width: 480px) {
+    body { padding: 1rem .5rem 3rem; }
+    .card { padding: 1.5rem 1.25rem; }
+    .rating-btn .lbl { font-size: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+
+  <!-- TELA 1: BOAS-VINDAS -->
+  <div id="screen-welcome" class="screen active">
+    <div class="logo">SkillMap 21</div>
+    <h1>Qual é o seu perfil de gestor para o século XXI?</h1>
+    <p class="subtitle">
+      Avalie suas 9 habilidades transversais em 5 minutos e receba um diagnóstico personalizado,
+      com base no Fórum Econômico Mundial e nos referenciais da administração contemporânea.
+    </p>
+    <p class="subtitle" style="margin-bottom: 2rem; font-size: 13px;">
+      Para cada habilidade, escolha um número de 1 a 5 que represente melhor onde você está hoje.
+    </p>
+    <button class="btn-primary" onclick="startAssessment()">
+      ▶ Iniciar diagnóstico
+    </button>
+  </div>
+
+  <!-- TELA 2: QUESTIONÁRIO -->
+  <div id="screen-question" class="screen">
+    <div class="logo">SkillMap 21</div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+    <div class="q-num" id="q-num"></div>
+    <div class="q-name" id="q-name"></div>
+    <div class="q-desc" id="q-desc"></div>
+    <div class="rating-grid" id="rating-grid"></div>
+    <div class="nav-row">
+      <button class="btn-secondary" id="btn-back" onclick="prevQuestion()">← Voltar</button>
+      <button class="btn-primary" id="btn-next" onclick="nextQuestion()" disabled>Próxima →</button>
+    </div>
+  </div>
+
+  <!-- TELA 3: RESULTADOS -->
+  <div id="screen-results" class="screen">
+    <div class="logo">SkillMap 21</div>
+    <div class="results-title" id="result-title"></div>
+    <p class="subtitle" id="result-subtitle"></p>
+    <div class="chart-wrap">
+      <canvas id="radarChart"
+        role="img"
+        aria-label="Gráfico radar com sua pontuação nas 9 habilidades transversais">
+      </canvas>
+    </div>
+    <div class="divider"></div>
+    <p style="font-size:13px; color:var(--text3); margin-bottom:1rem;">
+      Habilidades ordenadas da maior oportunidade de melhoria para a maior força:
+    </p>
+    <div class="skill-cards" id="skill-cards"></div>
+    <div class="cta-box">
+      <div class="cta-icon">💡</div>
+      <div class="cta-text">
+        <h3>Por onde começar</h3>
+        <p id="cta-message"></p>
+      </div>
+    </div>
+    <div class="restart-row">
+      <button class="btn-secondary" onclick="restartApp()">↺ Refazer diagnóstico</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const skills = [
+  {
+    name: "Alfabetização digital e fluência em dados",
+    desc: "Capacidade de usar ferramentas digitais, interpretar métricas e tomar decisões baseadas em dados. Inclui familiaridade com BI, automação e inteligência artificial.",
+    action: [
+      "Comece por cursos básicos de Excel ou Power BI no DataCamp ou YouTube.",
+      "Explore dashboards do seu trabalho e tente interpretar os dados disponíveis.",
+      "Aprofunde-se em ferramentas de visualização como Looker Studio ou Power BI.",
+      "Explore automação com ferramentas no-code ou introdução ao Python.",
+      "Lidere iniciativas de dados e contribua para alfabetizar sua equipe."
+    ]
+  },
+  {
+    name: "Pensamento estratégico e sistêmico",
+    desc: "Capacidade de enxergar a organização como um sistema interligado, antecipar cenários e conectar decisões operacionais à estratégia de longo prazo.",
+    action: [
+      "Leia 'A Estratégia em Ação' de Lawrence Hrebiniak para entender o básico.",
+      "Participe de reuniões estratégicas da sua organização como ouvinte ativo.",
+      "Pratique análise de cenários com ferramentas como SWOT e análise PESTEL.",
+      "Conecte indicadores operacionais do dia a dia aos objetivos estratégicos.",
+      "Lidere processos de planejamento estratégico e desenvolva análises de cenários."
+    ]
+  },
+  {
+    name: "Liderança adaptativa e humanizada",
+    desc: "Habilidade de liderar pessoas com empatia, adaptar o estilo de liderança ao contexto e criar ambientes psicologicamente seguros.",
+    action: [
+      "Leia 'Liderança em Tempos de Incerteza' de Ram Charan e reflita sobre seu estilo.",
+      "Pratique escuta ativa em reuniões 1:1 com sua equipe ou colegas.",
+      "Experimente diferentes estilos: diretivo, coaching e delegativo conforme o contexto.",
+      "Desenvolva práticas de feedback estruturado e reconhecimento regular.",
+      "Torne-se referência de liderança humanizada e mentore outros líderes."
+    ]
+  },
+  {
+    name: "Gestão da mudança e resiliência organizacional",
+    desc: "Capacidade de conduzir transformações organizacionais e manter foco e equilíbrio diante de rupturas, incertezas e adversidades.",
+    action: [
+      "Leia 'Quem Mexeu no Meu Queijo?' de Spencer Johnson — curto e direto.",
+      "Identifique um processo que precisa mudar na sua área e proponha uma melhoria.",
+      "Aprenda frameworks de gestão de mudança como ADKAR ou os 8 passos de Kotter.",
+      "Conduza um projeto de transformação com comunicação estruturada às partes.",
+      "Construa uma cultura de adaptação contínua e aprendizagem com erros na equipe."
+    ]
+  },
+  {
+    name: "Tomada de decisão orientada por dados",
+    desc: "Capacidade de estruturar problemas com lógica, usar evidências quantitativas e qualitativas e decidir com clareza mesmo sob incerteza.",
+    action: [
+      "Comece a documentar as bases das suas três principais decisões semanais.",
+      "Aprenda a ler e interpretar os dashboards e relatórios do seu setor.",
+      "Pratique análise de causa-raiz (ex: 5 Porquês) antes de propor soluções.",
+      "Implante OKRs ou KPIs para acompanhar resultados de forma sistemática.",
+      "Crie cultura de decisão baseada em dados e desenvolva um modelo de análise."
+    ]
+  },
+  {
+    name: "Inovação e mentalidade de crescimento",
+    desc: "Disposição para experimentar, aprender com erros, questionar o status quo e buscar soluções criativas para problemas complexos.",
+    action: [
+      "Leia 'Mindset: A Nova Psicologia do Sucesso' de Carol Dweck.",
+      "Participe de um Startup Weekend, hackathon ou evento de inovação.",
+      "Proponha uma pequena melhoria de processo por mês e meça o resultado.",
+      "Crie espaço seguro para a equipe testar ideias sem medo de punição por falhas.",
+      "Lidere iniciativas de inovação e dissemine mentalidade ágil na organização."
+    ]
+  },
+  {
+    name: "Inteligência emocional e autoconsciência",
+    desc: "Reconhecer e regular as próprias emoções, ter empatia genuína com os outros e manter equilíbrio em situações de pressão e conflito.",
+    action: [
+      "Leia 'Inteligência Emocional' de Daniel Goleman — o livro que definiu o campo.",
+      "Inicie uma prática de meditação com o app Insight Timer (gratuito).",
+      "Peça feedback direto sobre suas reações em situações de estresse.",
+      "Desenvolva rotina de autoconhecimento: diário, coaching ou terapia.",
+      "Modele IE no dia a dia e construa ambientes de segurança psicológica na equipe."
+    ]
+  },
+  {
+    name: "Gestão de equipes remotas e multiculturais",
+    desc: "Habilidade de liderar times distribuídos geograficamente ou culturalmente, usando tecnologia e criando coesão sem presença física.",
+    action: [
+      "Aprenda ferramentas de colaboração como Trello, Slack ou Notion.",
+      "Defina rituais de comunicação assíncrona e síncrona para a sua equipe.",
+      "Estude diversidade cultural e adapte seu estilo de comunicação ao contexto.",
+      "Implante acordos de trabalho e protocolos claros de colaboração remota.",
+      "Torne-se referência em gestão de times distribuídos e compartilhe boas práticas."
+    ]
+  },
+  {
+    name: "Comunicação assertiva e influência",
+    desc: "Capacidade de expressar ideias com clareza, adaptar a mensagem ao público, persuadir com ética e construir relacionamentos de confiança.",
+    action: [
+      "Leia 'Como Fazer Amigos e Influenciar Pessoas' de Dale Carnegie.",
+      "Junte-se a um grupo Toastmasters ou clube de oratória na sua cidade.",
+      "Grave a si mesmo apresentando uma ideia e analise pontos de melhoria.",
+      "Desenvolva storytelling e use dados para embasar seus argumentos.",
+      "Torne-se referência em comunicação e mentore outros profissionais na área."
+    ]
+  }
+];
+
+const labels = ['Iniciante', 'Em desenvolvimento', 'Intermediário', 'Avançado', 'Especialista'];
+
+let current = 0;
+let answers = new Array(skills.length).fill(null);
+let chartInstance = null;
+
+function setScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startAssessment() {
+  current = 0;
+  answers = new Array(skills.length).fill(null);
+  renderQuestion(0);
+  setScreen('screen-question');
+}
+
+function renderQuestion(idx) {
+  const s = skills[idx];
+  const pct = Math.round((idx / skills.length) * 100);
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('q-num').textContent = 'Habilidade ' + (idx + 1) + ' de ' + skills.length;
+  document.getElementById('q-name').textContent = s.name;
+  document.getElementById('q-desc').textContent = s.desc;
+
+  const grid = document.getElementById('rating-grid');
+  grid.innerHTML = '';
+  for (let i = 1; i <= 5; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'rating-btn' + (answers[idx] === i ? ' selected' : '');
+    btn.setAttribute('aria-label', 'Nota ' + i + ': ' + labels[i - 1]);
+    btn.innerHTML = '<span class="num">' + i + '</span><span class="lbl">' + labels[i - 1] + '</span>';
+    btn.onclick = () => selectRating(i);
+    grid.appendChild(btn);
+  }
+
+  document.getElementById('btn-next').disabled = answers[idx] === null;
+  document.getElementById('btn-back').style.visibility = idx === 0 ? 'hidden' : 'visible';
+}
+
+function selectRating(val) {
+  answers[current] = val;
+  document.querySelectorAll('.rating-btn').forEach((b, i) => {
+    b.classList.toggle('selected', i + 1 === val);
+  });
+  document.getElementById('btn-next').disabled = false;
+}
+
+function nextQuestion() {
+  if (answers[current] === null) return;
+  if (current < skills.length - 1) {
+    current++;
+    renderQuestion(current);
+  } else {
+    showResults();
+  }
+}
+
+function prevQuestion() {
+  if (current > 0) { current--; renderQuestion(current); }
+}
+
+function showResults() {
+  document.getElementById('progress-fill').style.width = '100%';
+  setScreen('screen-results');
+
+  const avg = answers.reduce((a, b) => a + b, 0) / answers.length;
+  const avgDisplay = avg.toFixed(1);
+
+  let title, subtitle;
+  if (avg <= 2) {
+    title = 'Gestor em formação';
+    subtitle = 'Média geral: ' + avgDisplay + '/5 — Você está no início da jornada das habilidades transversais. Há muito espaço para crescer, e este diagnóstico mostra exatamente onde focar primeiro.';
+  } else if (avg <= 3.5) {
+    title = 'Gestor em desenvolvimento';
+    subtitle = 'Média geral: ' + avgDisplay + '/5 — Você já tem uma base sólida em diversas competências. Com foco nos pontos identificados, é possível dar um salto significativo nos próximos meses.';
+  } else {
+    title = 'Gestor de alta performance';
+    subtitle = 'Média geral: ' + avgDisplay + '/5 — Seu perfil é consistentemente forte nas habilidades para o século XXI. O desafio agora é multiplicar esse desenvolvimento na sua equipe e organização.';
+  }
+
+  document.getElementById('result-title').textContent = title;
+  document.getElementById('result-subtitle').textContent = subtitle;
+
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+
+  const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)';
+  const labelColor = isDark ? '#9b9b96' : '#6b6b67';
+  const lineColor = isDark ? 'rgba(240,240,236,0.7)' : 'rgba(26,26,24,0.7)';
+  const fillColor = isDark ? 'rgba(240,240,236,0.06)' : 'rgba(26,26,24,0.05)';
+
+  const shortLabels = skills.map(s => {
+    const words = s.name.split(' ');
+    return words.slice(0, 3).join(' ') + (words.length > 3 ? '…' : '');
+  });
+
+  chartInstance = new Chart(document.getElementById('radarChart'), {
+    type: 'radar',
+    data: {
+      labels: shortLabels,
+      datasets: [{
+        label: 'Sua pontuação',
+        data: answers,
+        backgroundColor: fillColor,
+        borderColor: lineColor,
+        borderWidth: 1.5,
+        pointBackgroundColor: lineColor,
+        pointRadius: 3
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        r: {
+          min: 0, max: 5,
+          ticks: {
+            stepSize: 1,
+            color: labelColor,
+            font: { size: 10 },
+            backdropColor: 'transparent'
+          },
+          grid: { color: gridColor },
+          angleLines: { color: gridColor },
+          pointLabels: { color: labelColor, font: { size: 10 } }
+        }
+      }
+    }
+  });
+
+  const sorted = answers
+    .map((v, i) => ({ score: v, idx: i }))
+    .sort((a, b) => a.score - b.score);
+
+  const cardsEl = document.getElementById('skill-cards');
+  cardsEl.innerHTML = '';
+
+  sorted.forEach(({ score, idx }) => {
+    const s = skills[idx];
+    const cc = score <= 2 ? 'score-low' : score <= 3 ? 'score-mid' : 'score-high';
+    const barColor = score <= 2 ? '#E24B4A' : score <= 3 ? '#EF9F27' : '#639922';
+    const pct = Math.round((score / 5) * 100);
+
+    const card = document.createElement('div');
+    card.className = 'skill-card';
+    card.innerHTML = `
+      <div class="score-circle ${cc}">${score}</div>
+      <div class="card-info">
+        <div class="card-name">${s.name}</div>
+        <div class="card-action">${s.action[score - 1]}</div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-bg">
+          <div class="bar-fill" style="width:${pct}%; background:${barColor};"></div>
+        </div>
+      </div>`;
+    cardsEl.appendChild(card);
+  });
+
+  const weakest = skills[sorted[0].idx].name;
+  document.getElementById('cta-message').textContent =
+    'Sua maior oportunidade de crescimento está em "' + weakest +
+    '". Comece por lá — pequenos avanços neste ponto terão o maior impacto no seu perfil geral de gestão.';
+}
+
+function restartApp() {
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+  setScreen('screen-welcome');
+}
+</script>
+</body>
+</html>
